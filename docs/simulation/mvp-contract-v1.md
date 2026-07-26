@@ -371,17 +371,37 @@ trafficEndTimeNanos =
     durationSeconds × 1,000,000,000
 ```
 
+Final request terminal time:
+
+```text
+finalRequestTerminalTimeNanos =
+    latest time any request becomes SUCCESS, DROPPED, or TIMED_OUT
+```
+
+Final active-work release time:
+
+```text
+finalWorkReleaseTimeNanos =
+    latest scheduled completion time of any service or database work
+    that started, including work belonging to timed-out requests;
+    0 if no service or database work started
+```
+
 Simulation endpoint:
 
 ```text
 simulationEndTimeNanos =
-    max(trafficEndTimeNanos, finalWorkReleaseTimeNanos)
-```
+    max(
+        trafficEndTimeNanos,
+        finalRequestTerminalTimeNanos,
+        finalWorkReleaseTimeNanos
+    )
+``` 
 
 The engine stops generating arrivals at the traffic endpoint but continues until:
 
 - Every generated request is terminal, and
-- All timed-out active work has released its occupied slots.
+- All active work has released its occupied slots.
 
 The measurement window is:
 
@@ -497,14 +517,14 @@ Rules:
 
 For both service and database:
 
-- `enqueuedCount`
-- `maximumDepth`
-- `totalWaitNanos`
-- `averageWaitNanos`
-- `timedOutCount`
-- `firstGrowthTimeNanos`
+- `enqueuedCount`: number of requests successfully admitted to the waiting queue.
+- `maximumDepth`: greatest number of waiting requests after any queue mutation.
+- `totalWaitNanos`: combined waiting time of all admitted requests, including requests that time out while waiting.
+- `averageWaitNanos`: average waiting time across all admitted requests.
+- `queueTimedOutCount`: admitted requests that time out before processing begins.
+- `firstGrowthTimeNanos`: first timestamp at which queue depth changes from zero to a positive value.
 
-Queue wait:
+Queue wait for one admitted request:
 
 ```text
 queueWaitNanos =
@@ -719,7 +739,7 @@ Representative result:
         "maximumDepth": 0,
         "totalWaitNanos": 0,
         "averageWaitNanos": 0.000000,
-        "timedOutCount": 0,
+        "queueTimedOutCount": 0,
         "firstGrowthTimeNanos": null
       }
     },
@@ -735,7 +755,7 @@ Representative result:
         "maximumDepth": 0,
         "totalWaitNanos": 0,
         "averageWaitNanos": 0.000000,
-        "timedOutCount": 0,
+        "queueTimedOutCount": 0,
         "firstGrowthTimeNanos": null
       }
     }
@@ -791,6 +811,14 @@ The pure simulation engine must not generate:
 - Wall-clock timestamps
 - Random values
 - Other nondeterministic metadata
+
+The simulation engine is invoked with:
+
+```text
+simulate(SimulationInput input, SimulationProvenance provenance)
+```
+
+`SimulationProvenance` is execution context supplied by the application layer. It is not part of the user-editable simulation input.
 
 ## Numeric rules
 
